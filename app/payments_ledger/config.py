@@ -36,6 +36,6 @@ def get_settings() -> Settings:
         enable_docs=_bool(os.environ.get("LEDGER_ENABLE_DOCS")),
         # Binding all interfaces is required inside a container; the network
         # boundary is enforced by the ALB/security groups, not the bind address.
-        host=os.environ.get("LEDGER_HOST", "0.0.0.0"),  # nosec B104  # noqa: S104
+        host=os.environ.get("LEDGER_HOST", "0.0.0.0"),  # noqa: S104  # nosec B104
         port=int(os.environ.get("LEDGER_PORT", "8080")),
     )

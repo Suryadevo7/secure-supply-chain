@@ -1,0 +1,48 @@
+# Dependabot keeps every pinned input moving: Python wheels (hash-pinned),
+# base-image digests, action SHAs and Terraform providers.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /app
+    schedule: { interval: weekly, day: monday }
+    groups:
+      runtime:
+        patterns: ["*"]
+    commit-message: { prefix: "build(deps)" }
+    labels: [dependencies, python]
+
+  - package-ecosystem: pip
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    groups:
+      dev-tooling:
+        patterns: ["*"]
+    commit-message: { prefix: "build(dev-deps)" }
+    labels: [dependencies, tooling]
+
+  - package-ecosystem: docker
+    directory: /app
+    schedule: { interval: weekly, day: monday }
+    commit-message: { prefix: "build(docker)" }
+    labels: [dependencies, docker]
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    commit-message: { prefix: "build(compose)" }
+    labels: [dependencies, docker]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message: { prefix: "ci(deps)" }
+    labels: [dependencies, ci]
+
+  - package-ecosystem: terraform
+    directories: ["/infra/terraform/bootstrap", "/infra/terraform/aws"]
+    schedule: { interval: weekly, day: monday }
+    commit-message: { prefix: "build(terraform)" }
+    labels: [dependencies, terraform]

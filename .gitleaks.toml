@@ -1,0 +1,30 @@
+# gitleaks configuration: default ruleset + repo-specific rules.
+# Inline `gitleaks:allow` is used for deliberate test fixtures; every such use
+# must be a non-secret placeholder.
+title = "secure-supply-chain"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "ledger-api-key-assignment"
+description = "Hard-coded payments-ledger API key"
+regex = '''(?i)LEDGER_API_KEY\s*[:=]\s*["']?[A-Za-z0-9_\-]{16,}'''
+keywords = ["ledger_api_key"]
+
+[[rules]]
+id = "postgres-url-with-password"
+description = "PostgreSQL connection string with an inline password"
+regex = '''postgres(?:ql)?(?:\+\w+)?://[^:\s/]+:([^@\s$]{6,})@'''
+secretGroup = 1
+keywords = ["postgres"]
+
+[allowlist]
+description = "Generated, git-ignored or vendored paths"
+paths = [
+  '''^\.env$''',
+  '''^\.bin/''',
+  '''^\.venv''',
+  '''^\.cache/''',
+  '''^out/''',
+]

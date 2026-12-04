@@ -27,8 +27,11 @@ help: ## Show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk -F':.*?## ' '{printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
 
 ## ---------------------------------------------------------------- setup
-.PHONY: setup tools venv
+.PHONY: setup tools venv hooks
 setup: tools venv ## Install pinned toolchain (.bin) and Python envs (.venv, .venv-scan)
+
+hooks: venv ## Install git pre-commit hooks (gitleaks, ruff, bandit, ...)
+	pre-commit install
 
 tools: ## Install pinned, checksum-verified CLIs into .bin
 	scripts/install-tools.sh
@@ -70,8 +73,14 @@ down: ## Stop the local stack and kind cluster (keeps nothing running)
 	-kind delete cluster --name ssc 2>/dev/null
 
 ## ---------------------------------------------------------------- test
-.PHONY: test test-unit test-integration
-test: test-unit ## Run all offline tests
+.PHONY: test test-unit test-integration test-gitleaks test-semgrep
+test: test-unit test-gitleaks test-semgrep ## Run all offline tests
+
+test-gitleaks: ## Prove gitleaks catches planted secrets and passes clean files
+	tests/gitleaks/run.sh
+
+test-semgrep: venv ## Unit-test the custom Semgrep rules
+	$(SCAN)/bin/semgrep --metrics=off --test security/semgrep
 
 test-unit: ## App unit tests with coverage gate
 	pytest --cov --cov-report=term --cov-report=xml --cov-fail-under=90
@@ -88,4 +97,22 @@ lint-py:
 	ruff format --check $(PY_SRC)
 
 lint-sh:
-	shellcheck scripts/*.sh
+	shellcheck scripts/*.sh tests/*/*.sh
+
+## ---------------------------------------------------------------- scan
+.PHONY: scan scan-secrets scan-sast scan-deps
+scan: scan-secrets scan-sast scan-deps ## Run all security scanners (SARIF in out/)
+
+scan-secrets: ## gitleaks over full git history + working tree
+	@mkdir -p $(OUT)
+	gitleaks git --no-banner -c .gitleaks.toml --report-format sarif --report-path $(OUT)/gitleaks.sarif .
+	gitleaks dir --no-banner -c .gitleaks.toml .
+
+scan-sast: venv ## Semgrep (OWASP Top 10 + custom rules) and Bandit
+	@mkdir -p $(OUT)
+	PATH=$(SCAN)/bin:$$PATH scripts/semgrep.sh
+	bandit -q -r app/payments_ledger scripts -f sarif -o $(OUT)/bandit.sarif || \
+	  { bandit -q -r app/payments_ledger scripts; exit 1; }
+
+scan-deps: venv ## pip-audit against hash-pinned runtime deps
+	pip-audit -r app/requirements.txt --require-hashes --disable-pip --progress-spinner off

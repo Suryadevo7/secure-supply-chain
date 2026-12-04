@@ -38,3 +38,4 @@ override.tf.json
 cosign.key
 cosign.pub
 .venv-scan/
+.cache/

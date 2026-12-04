@@ -1,0 +1,64 @@
+# Repository-specific Semgrep rules. They encode decisions from docs/adr and
+# complement the registry rulesets (p/owasp-top-ten, p/python) used in CI.
+# Rule tests: security/semgrep/ledger.py  (run: make test-semgrep)
+rules:
+  - id: money-as-float
+    message: >-
+      Money must be integer minor units (e.g. cents). Floats cannot represent
+      decimal currency exactly and cause rounding/ledger drift.
+    severity: ERROR
+    languages: [python]
+    metadata:
+      cwe: "CWE-681: Incorrect Conversion between Numeric Types"
+      category: correctness
+    patterns:
+      - pattern-either:
+          - pattern: "$NAME: float = ..."
+          - pattern: "$NAME: float"
+      - metavariable-regex:
+          metavariable: $NAME
+          regex: (?i).*(amount|balance|price|total|fee).*
+
+  - id: secret-compared-with-equals
+    message: >-
+      Comparing a secret with == leaks timing information. Use
+      hmac.compare_digest().
+    severity: ERROR
+    languages: [python]
+    metadata:
+      cwe: "CWE-208: Observable Timing Discrepancy"
+      owasp: "A02:2021 - Cryptographic Failures"
+      category: security
+    patterns:
+      - pattern-either:
+          - pattern: $A == $B
+          - pattern: $A != $B
+      - metavariable-regex:
+          metavariable: $A
+          regex: (?i).*(api_key|token|secret|password|signature).*
+
+  - id: sqlalchemy-text-injection
+    message: >-
+      Building SQL with string formatting inside sqlalchemy.text() enables SQL
+      injection. Use bound parameters: text("... :name").bindparams(name=...).
+    severity: ERROR
+    languages: [python]
+    metadata:
+      cwe: "CWE-89: SQL Injection"
+      owasp: "A03:2021 - Injection"
+      category: security
+    pattern-either:
+      - pattern: text(f"...")
+      - pattern: text("..." % ...)
+      - pattern: text("...".format(...))
+      - pattern: text("..." + ...)
+
+  - id: fastapi-debug-enabled
+    message: FastAPI debug mode exposes stack traces to clients.
+    severity: ERROR
+    languages: [python]
+    metadata:
+      cwe: "CWE-489: Active Debug Code"
+      owasp: "A05:2021 - Security Misconfiguration"
+      category: security
+    pattern: FastAPI(..., debug=True, ...)
