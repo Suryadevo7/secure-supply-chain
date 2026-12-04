@@ -1,0 +1,40 @@
+# local toolchain + envs
+.bin/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# build/scan outputs
+out/
+*.sarif
+sbom*.json
+
+# terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan*
+crash.log
+override.tf
+override.tf.json
+*_override.tf
+.terraform.tfstate.lock.info
+# never commit real variable files (examples are fine)
+*.tfvars
+!*.tfvars.example
+
+# secrets / keys
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+cosign.key
+cosign.pub
+.venv-scan/
