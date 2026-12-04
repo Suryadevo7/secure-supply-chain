@@ -15,7 +15,7 @@ keywords = ["ledger_api_key"]
 [[rules]]
 id = "postgres-url-with-password"
 description = "PostgreSQL connection string with an inline password"
-regex = '''postgres(?:ql)?(?:\+\w+)?://[^:\s/]+:([^@\s$]{6,})@'''
+regex = '''postgres(?:ql)?(?:\+\w+)?://[^:\s/]+:([^@\s${}]{6,})@'''
 secretGroup = 1
 keywords = ["postgres"]
 
@@ -27,4 +27,5 @@ paths = [
   '''^\.venv''',
   '''^\.cache/''',
   '''^out/''',
+  '''__pycache__/''',
 ]

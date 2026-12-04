@@ -1,0 +1,3 @@
+NET-001 aws_security_group.inline
+NET-001 aws_security_group_rule.range_v6
+NET-001 aws_vpc_security_group_ingress_rule.all_traffic

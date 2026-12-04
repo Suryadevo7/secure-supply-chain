@@ -1,0 +1,97 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_s3_bucket.site",
+      "mode": "managed",
+      "type": "aws_s3_bucket",
+      "name": "site",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "after": {
+          "bucket": "site"
+        }
+      }
+    },
+    {
+      "address": "aws_s3_bucket_acl.site",
+      "mode": "managed",
+      "type": "aws_s3_bucket_acl",
+      "name": "site",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "after": {
+          "acl": "public-read"
+        }
+      }
+    },
+    {
+      "address": "aws_s3_bucket_public_access_block.site",
+      "mode": "managed",
+      "type": "aws_s3_bucket_public_access_block",
+      "name": "site",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "after": {
+          "block_public_acls": true,
+          "block_public_policy": false,
+          "ignore_public_acls": true,
+          "restrict_public_buckets": true
+        }
+      }
+    },
+    {
+      "address": "aws_s3_bucket_policy.site",
+      "mode": "managed",
+      "type": "aws_s3_bucket_policy",
+      "name": "site",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "after": {
+          "policy": "{\"Version\": \"2012-10-17\", \"Statement\": {\"Effect\": \"Allow\", \"Principal\": {\"AWS\": \"*\"}, \"Action\": \"s3:GetObject\", \"Resource\": \"arn:aws:s3:::site/*\"}}"
+        }
+      }
+    },
+    {
+      "address": "aws_s3_bucket.orphan",
+      "mode": "managed",
+      "type": "aws_s3_bucket",
+      "name": "orphan",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "after": {
+          "bucket": "orphan"
+        }
+      }
+    }
+  ],
+  "configuration": {
+    "root_module": {
+      "resources": [
+        {
+          "address": "aws_s3_bucket_public_access_block.site",
+          "type": "aws_s3_bucket_public_access_block",
+          "name": "site",
+          "expressions": {
+            "bucket": {
+              "references": [
+                "aws_s3_bucket.site.id",
+                "aws_s3_bucket.site"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

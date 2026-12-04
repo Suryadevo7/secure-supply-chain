@@ -1,0 +1,4 @@
+S3-001 aws_s3_bucket_acl.site
+S3-002 aws_s3_bucket_public_access_block.site: block_public_policy
+S3-003 aws_s3_bucket.orphan
+S3-004 aws_s3_bucket_policy.site

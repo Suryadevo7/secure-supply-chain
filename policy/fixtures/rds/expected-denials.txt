@@ -1,0 +1,3 @@
+RDS-001 aws_db_instance.plain
+RDS-001 aws_rds_cluster.missing_flag
+RDS-002 aws_db_instance.exposed

@@ -1,0 +1,130 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_s3_bucket.logs",
+      "mode": "managed",
+      "type": "aws_s3_bucket",
+      "name": "logs",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "after": {
+          "bucket": "logs-bucket"
+        }
+      }
+    },
+    {
+      "address": "aws_s3_bucket_public_access_block.logs",
+      "mode": "managed",
+      "type": "aws_s3_bucket_public_access_block",
+      "name": "logs",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "after": {
+          "block_public_acls": true,
+          "block_public_policy": true,
+          "ignore_public_acls": true,
+          "restrict_public_buckets": true,
+          "bucket": null
+        }
+      }
+    },
+    {
+      "address": "aws_s3_bucket.named",
+      "mode": "managed",
+      "type": "aws_s3_bucket",
+      "name": "named",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "after": {
+          "bucket": "named-bucket"
+        }
+      }
+    },
+    {
+      "address": "aws_s3_bucket_public_access_block.named",
+      "mode": "managed",
+      "type": "aws_s3_bucket_public_access_block",
+      "name": "named",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "after": {
+          "block_public_acls": true,
+          "block_public_policy": true,
+          "ignore_public_acls": true,
+          "restrict_public_buckets": true,
+          "bucket": "named-bucket"
+        }
+      }
+    },
+    {
+      "address": "aws_s3_bucket_policy.logs",
+      "mode": "managed",
+      "type": "aws_s3_bucket_policy",
+      "name": "logs",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "after": {
+          "policy": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Deny\", \"Principal\": \"*\", \"Action\": \"s3:*\", \"Resource\": \"*\", \"Condition\": {\"Bool\": {\"aws:SecureTransport\": \"false\"}}}]}"
+        }
+      }
+    },
+    {
+      "address": "aws_s3_bucket_acl.logs",
+      "mode": "managed",
+      "type": "aws_s3_bucket_acl",
+      "name": "logs",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "after": {
+          "acl": "private"
+        }
+      }
+    },
+    {
+      "address": "aws_s3_bucket.old",
+      "mode": "managed",
+      "type": "aws_s3_bucket",
+      "name": "old",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "after": {
+          "bucket": "old"
+        }
+      }
+    }
+  ],
+  "configuration": {
+    "root_module": {
+      "resources": [
+        {
+          "address": "aws_s3_bucket_public_access_block.logs",
+          "type": "aws_s3_bucket_public_access_block",
+          "name": "logs",
+          "expressions": {
+            "bucket": {
+              "references": [
+                "aws_s3_bucket.logs.id",
+                "aws_s3_bucket.logs"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

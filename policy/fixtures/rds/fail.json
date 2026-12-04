@@ -1,0 +1,56 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_db_instance.plain",
+      "mode": "managed",
+      "type": "aws_db_instance",
+      "name": "plain",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "after": {
+          "engine": "postgres",
+          "storage_encrypted": false,
+          "publicly_accessible": false
+        }
+      }
+    },
+    {
+      "address": "aws_rds_cluster.missing_flag",
+      "mode": "managed",
+      "type": "aws_rds_cluster",
+      "name": "missing_flag",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "after": {
+          "engine": "aurora-postgresql"
+        }
+      }
+    },
+    {
+      "address": "aws_db_instance.exposed",
+      "mode": "managed",
+      "type": "aws_db_instance",
+      "name": "exposed",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "after": {
+          "engine": "postgres",
+          "storage_encrypted": true,
+          "publicly_accessible": true
+        }
+      }
+    }
+  ],
+  "configuration": {
+    "root_module": {
+      "resources": []
+    }
+  }
+}

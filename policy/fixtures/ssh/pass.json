@@ -1,0 +1,100 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_security_group.web",
+      "mode": "managed",
+      "type": "aws_security_group",
+      "name": "web",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "after": {
+          "ingress": [
+            {
+              "protocol": "tcp",
+              "from_port": 443,
+              "to_port": 443,
+              "cidr_blocks": [
+                "0.0.0.0/0"
+              ],
+              "ipv6_cidr_blocks": []
+            },
+            {
+              "protocol": "tcp",
+              "from_port": 22,
+              "to_port": 22,
+              "cidr_blocks": [
+                "10.0.0.0/8"
+              ],
+              "ipv6_cidr_blocks": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "address": "aws_security_group_rule.bastion",
+      "mode": "managed",
+      "type": "aws_security_group_rule",
+      "name": "bastion",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "after": {
+          "type": "ingress",
+          "protocol": "tcp",
+          "from_port": 22,
+          "to_port": 22,
+          "cidr_blocks": [
+            "203.0.113.10/32"
+          ]
+        }
+      }
+    },
+    {
+      "address": "aws_security_group_rule.egress_all",
+      "mode": "managed",
+      "type": "aws_security_group_rule",
+      "name": "egress_all",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "after": {
+          "type": "egress",
+          "protocol": "-1",
+          "from_port": 0,
+          "to_port": 0,
+          "cidr_blocks": [
+            "0.0.0.0/0"
+          ]
+        }
+      }
+    },
+    {
+      "address": "aws_vpc_security_group_ingress_rule.http",
+      "mode": "managed",
+      "type": "aws_vpc_security_group_ingress_rule",
+      "name": "http",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "after": {
+          "ip_protocol": "tcp",
+          "from_port": 80,
+          "to_port": 80,
+          "cidr_ipv4": "0.0.0.0/0"
+        }
+      }
+    }
+  ],
+  "configuration": {
+    "root_module": {
+      "resources": []
+    }
+  }
+}

@@ -53,3 +53,18 @@ def test_settings_require_strong_api_key(monkeypatch):
     assert s.enable_docs is True
     assert s.port == 8080
     get_settings.cache_clear()
+
+
+def test_database_url_from_parts(monkeypatch):
+    from payments_ledger.config import _database_url
+
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    assert _database_url().startswith("sqlite")
+    monkeypatch.setenv("DB_HOST", "db.internal")
+    raw = "p@ss/w:rd"  # special characters must be URL-encoded
+    monkeypatch.setenv("DB_PASSWORD", raw)
+    url = _database_url()
+    encoded = "p%40ss%2Fw%3Ard"
+    assert url == "postgresql+psycopg://ledger:" + encoded + "@db.internal:5432/ledger?sslmode=require"
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://x@y/z")
+    assert _database_url() == "postgresql+psycopg://x@y/z"

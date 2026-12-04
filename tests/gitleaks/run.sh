@@ -32,6 +32,7 @@ PW="Sup3r$(printf S3cret)Pw"
 expect caught postgres-url     "DATABASE_URL=postgresql+psycopg://ledger:${PW}@db:5432/ledger"
 # shellcheck disable=SC2016  # literal ${VAR} reference is the point of this case
 expect clean  env-reference    'DATABASE_URL: postgresql+psycopg://ledger:${POSTGRES_PASSWORD}@db:5432/ledger'
+expect clean  fstring-template 'url = f"postgresql+psycopg://{user}:{password}@{host}:5432/db"'
 expect clean  plain-code       'def transfer(amount_minor: int) -> None: ...'
 
 exit "${fail}"

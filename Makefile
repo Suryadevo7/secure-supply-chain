@@ -11,6 +11,12 @@ OUT    := $(ROOT)/out
 export PATH := $(BIN):$(VENV)/bin:$(PATH)
 
 PY_SRC := app scripts
+TF      := terraform
+TF_DIRS := infra/terraform/bootstrap infra/terraform/aws
+# Use a verified local provider mirror only when registry.terraform.io is unreachable.
+TF_MIRROR = eval "$$(scripts/tf-mirror.sh)"
+# Offline plans need syntactically valid credentials but never call AWS.
+OFFLINE_AWS_ENV := AWS_ACCESS_KEY_ID=offline-plan AWS_SECRET_ACCESS_KEY=offline-plan AWS_EC2_METADATA_DISABLED=true
 IMAGE  ?= payments-ledger:local
 BASE_URL ?= http://127.0.0.1:8080
 
@@ -73,8 +79,11 @@ down: ## Stop the local stack and kind cluster (keeps nothing running)
 	-kind delete cluster --name ssc 2>/dev/null
 
 ## ---------------------------------------------------------------- test
-.PHONY: test test-unit test-integration test-gitleaks test-semgrep
-test: test-unit test-gitleaks test-semgrep ## Run all offline tests
+.PHONY: test test-unit test-integration test-gitleaks test-semgrep test-policy
+test: test-unit test-gitleaks test-semgrep test-policy ## Run all offline tests
+
+test-policy: ## Conftest: pass/fail fixtures per policy + Rego unit tests
+	tests/policy/run.sh
 
 test-gitleaks: ## Prove gitleaks catches planted secrets and passes clean files
 	tests/gitleaks/run.sh
@@ -89,8 +98,8 @@ test-integration: ## Integration tests against the running stack (make up first)
 	set -a; . ./.env; set +a; LEDGER_BASE_URL=$(BASE_URL) pytest -m integration
 
 ## ---------------------------------------------------------------- lint
-.PHONY: lint lint-py lint-sh
-lint: lint-py lint-sh ## Run all linters
+.PHONY: lint lint-py lint-sh lint-tf
+lint: lint-py lint-sh lint-tf ## Run all linters
 
 lint-py:
 	ruff check $(PY_SRC)
@@ -99,9 +108,35 @@ lint-py:
 lint-sh:
 	shellcheck scripts/*.sh tests/*/*.sh
 
+lint-tf: tf-init ## terraform fmt + validate
+	$(TF) fmt -check -recursive infra tests/terraform
+	for d in $(TF_DIRS); do $(TF) -chdir=$$d validate -no-color; done
+
+## ---------------------------------------------------------------- iac
+.PHONY: tf-init plan-offline policy-check scan-iac
+tf-init:
+	@$(TF_MIRROR); for d in $(TF_DIRS) tests/terraform/insecure; do \
+	  $(TF) -chdir=$$d init -backend=false -input=false -no-color -lockfile=readonly >/dev/null; done
+
+plan-offline: tf-init ## Plan the AWS stack without credentials -> out/aws.plan.json
+	@mkdir -p $(OUT)
+	$(OFFLINE_AWS_ENV) $(TF) -chdir=infra/terraform/aws plan -input=false -no-color -refresh=false \
+	  -var offline_plan=true -out=$(OUT)/aws.tfplan >/dev/null
+	$(TF) -chdir=infra/terraform/aws show -json $(OUT)/aws.tfplan > $(OUT)/aws.plan.json
+	@echo "plan: $$(python3 -c 'import json,sys;print(len(json.load(open(sys.argv[1]))["resource_changes"]))' $(OUT)/aws.plan.json) resources -> out/aws.plan.json"
+
+policy-check: plan-offline ## Gate: Conftest policies against the real plan (fails on violation)
+	conftest test --all-namespaces -p policy/terraform $(OUT)/aws.plan.json
+
+scan-iac: venv ## Checkov + tfsec over infra/terraform (SARIF in out/)
+	@mkdir -p $(OUT)
+	$(SCAN)/bin/checkov -d infra/terraform --framework terraform --quiet --compact --skip-download \
+	  -o cli -o sarif --output-file-path console,$(OUT)/checkov.sarif
+	scripts/tfsec.sh
+
 ## ---------------------------------------------------------------- scan
 .PHONY: scan scan-secrets scan-sast scan-deps
-scan: scan-secrets scan-sast scan-deps ## Run all security scanners (SARIF in out/)
+scan: scan-secrets scan-sast scan-deps scan-iac policy-check ## Run all security scanners (SARIF in out/)
 
 scan-secrets: ## gitleaks over full git history + working tree
 	@mkdir -p $(OUT)

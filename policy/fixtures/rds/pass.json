@@ -1,0 +1,57 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_db_instance.main",
+      "mode": "managed",
+      "type": "aws_db_instance",
+      "name": "main",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "after": {
+          "engine": "postgres",
+          "storage_encrypted": true,
+          "publicly_accessible": false
+        }
+      }
+    },
+    {
+      "address": "aws_rds_cluster.aurora",
+      "mode": "managed",
+      "type": "aws_rds_cluster",
+      "name": "aurora",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "after": {
+          "engine": "aurora-postgresql",
+          "storage_encrypted": true
+        }
+      }
+    },
+    {
+      "address": "aws_db_instance.replica",
+      "mode": "managed",
+      "type": "aws_db_instance",
+      "name": "replica",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "after": {
+          "engine": "postgres",
+          "replicate_source_db": "main",
+          "publicly_accessible": false
+        }
+      }
+    }
+  ],
+  "configuration": {
+    "root_module": {
+      "resources": []
+    }
+  }
+}

@@ -1,0 +1,5 @@
+region              = "eu-west-1"
+azs                 = ["eu-west-1a", "eu-west-1b"]
+deletion_protection = false # throwaway demo; keep true for anything real
+db_multi_az         = false # demo cost saving; keep true for anything real
+# certificate_arn   = "arn:aws:acm:eu-west-1:123456789012:certificate/..."
