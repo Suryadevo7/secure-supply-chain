@@ -1,0 +1,55 @@
+# Local stack: payments-ledger + PostgreSQL. Secrets come from a generated,
+# git-ignored .env (scripts/gen-env.sh) — nothing sensitive is committed.
+name: secure-supply-chain
+
+services:
+  db:
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    environment:
+      POSTGRES_DB: ledger
+      POSTGRES_USER: ledger
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/gen-env.sh}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ledger -d ledger"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    security_opt: ["no-new-privileges:true"]
+    networks: [backend]
+    # No host port: the database is reachable only from the backend network.
+
+  app:
+    image: ${IMAGE:-payments-ledger:local}
+    build:
+      context: ./app
+    environment:
+      DATABASE_URL: postgresql+psycopg://ledger:${POSTGRES_PASSWORD}@db:5432/ledger
+      LEDGER_API_KEY: ${LEDGER_API_KEY:?run scripts/gen-env.sh}
+      LEDGER_ENABLE_DOCS: ${LEDGER_ENABLE_DOCS:-false}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    read_only: true
+    tmpfs: ["/tmp:size=16m,noexec,nosuid"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    user: "65532:65532"
+    healthcheck:
+      # Distroless has no shell/curl: probe with the bundled interpreter.
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/readyz', timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks: [backend, frontend]
+
+networks:
+  backend:
+    internal: true
+  frontend: {}
+
+volumes:
+  pgdata: {}
