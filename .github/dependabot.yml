@@ -5,6 +5,7 @@ updates:
   - package-ecosystem: pip
     directory: /app
     schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 } # let fresh releases age before adoption (malicious-release window)
     groups:
       runtime:
         patterns: ["*"]
@@ -14,6 +15,7 @@ updates:
   - package-ecosystem: pip
     directory: /
     schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 } # let fresh releases age before adoption (malicious-release window)
     groups:
       dev-tooling:
         patterns: ["*"]
@@ -23,18 +25,21 @@ updates:
   - package-ecosystem: docker
     directory: /app
     schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 } # let fresh releases age before adoption (malicious-release window)
     commit-message: { prefix: "build(docker)" }
     labels: [dependencies, docker]
 
   - package-ecosystem: docker-compose
     directory: /
     schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 } # let fresh releases age before adoption (malicious-release window)
     commit-message: { prefix: "build(compose)" }
     labels: [dependencies, docker]
 
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 } # let fresh releases age before adoption (malicious-release window)
     groups:
       actions:
         patterns: ["*"]
@@ -44,5 +49,6 @@ updates:
   - package-ecosystem: terraform
     directories: ["/infra/terraform/bootstrap", "/infra/terraform/aws"]
     schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 } # let fresh releases age before adoption (malicious-release window)
     commit-message: { prefix: "build(terraform)" }
     labels: [dependencies, terraform]

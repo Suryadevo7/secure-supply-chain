@@ -1,0 +1,234 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Every job declares the least privilege it needs; nothing is granted by default.
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  FORCE_COLOR: "1"
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          tools: terraform actionlint
+      - name: ruff, shellcheck, terraform fmt/validate, pinning check, actionlint, zizmor
+        run: make lint
+
+  test:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          tools: conftest gitleaks kyverno
+          scan-venv: "true"
+      - name: Unit tests (coverage gate), gitleaks, Semgrep rule, Conftest and Kyverno tests
+        run: make test
+
+  secrets:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # scan the full history, not just the tip
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          tools: gitleaks
+          venv: "false"
+      - name: gitleaks (history + tree)
+        run: make scan-secrets
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        if: always() && hashFiles('out/gitleaks.sarif') != ''
+        with:
+          sarif_file: out/gitleaks.sarif
+          category: gitleaks
+
+  sast:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          tools: ""
+          scan-venv: "true"
+      - name: Semgrep (OWASP Top 10 + custom) and Bandit
+        run: make scan-sast
+      - name: pip-audit (hash-pinned runtime deps)
+        run: make scan-deps
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        if: always() && hashFiles('out/semgrep.sarif') != ''
+        with:
+          sarif_file: out/semgrep.sarif
+          category: semgrep
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        if: always() && hashFiles('out/bandit.sarif') != ''
+        with:
+          sarif_file: out/bandit.sarif
+          category: bandit
+
+  iac:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          tools: terraform conftest tfsec
+          scan-venv: "true"
+      - name: Checkov + tfsec
+        run: make scan-iac
+      - name: Conftest policy gate on the Terraform plan (S3 public, RDS encryption, SSH 0.0.0.0/0)
+        run: make policy-check
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        if: always() && hashFiles('out/checkov.sarif') != ''
+        with:
+          sarif_file: out/checkov.sarif
+          category: checkov
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        if: always() && hashFiles('out/tfsec.sarif') != ''
+        with:
+          sarif_file: out/tfsec.sarif
+          category: tfsec
+
+  image:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          tools: syft grype trivy
+      - name: Build
+        run: make build IMAGE=payments-ledger:ci
+      - name: SBOMs (SPDX + CycloneDX) and Trivy + Grype gate
+        run: scripts/scan-image.sh payments-ledger:ci
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: sbom
+          path: out/sbom.*.json
+          if-no-files-found: ignore
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        if: always() && hashFiles('out/trivy.sarif') != ''
+        with:
+          sarif_file: out/trivy.sarif
+          category: trivy
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        if: always() && hashFiles('out/grype.sarif') != ''
+        with:
+          sarif_file: out/grype.sarif
+          category: grype
+
+  dast:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          tools: ""
+      - name: Start the stack with OpenAPI exposed to the scanner
+        run: LEDGER_ENABLE_DOCS=true make up
+      - name: Live integration tests
+        run: make test-integration
+      - name: OWASP ZAP baseline (passive) over every OpenAPI operation
+        run: scripts/dast.sh
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        if: always() && hashFiles('out/zap/zap.sarif') != ''
+        with:
+          sarif_file: out/zap/zap.sarif
+          category: zap
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: zap-report
+          path: out/zap/zap.html
+          if-no-files-found: ignore
+
+  demo-attack:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          tools: kind kubectl cosign conftest terraform
+      - name: Unsigned, attacker-signed and privileged deploys + insecure Terraform must all be blocked
+        run: make demo-attack
+      - name: Cluster diagnostics on failure
+        if: failure()
+        run: |
+          kubectl get pods -A || true
+          kubectl -n kyverno logs -l app.kubernetes.io/component=admission-controller --tail=200 || true

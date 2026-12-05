@@ -10,3 +10,4 @@ shellcheck-py==0.11.0.1
 yamllint==1.38.0
 uv==0.13.13
 pyyaml==6.0.4
+zizmor==1.33.1

@@ -1,0 +1,145 @@
+name: Release
+
+# Runs only after CI has passed for a push to main, and builds exactly the
+# commit CI tested (workflow_run.head_sha). Its identity,
+#   https://github.com/<owner>/<repo>/.github/workflows/release.yml@refs/heads/main
+# is the ONLY signer Kyverno and the deploy gate accept.
+# zizmor: workflow_run is safe here: the job runs only for CI on a *push* to main
+# (never a fork PR), consumes no artifacts from the triggering run, and checks out
+# a commit that is already on main.
+on:
+  workflow_run: # zizmor: ignore[dangerous-triggers]
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build-sign:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write # push to GHCR
+      id-token: write # Sigstore keyless signing (Fulcio certificate via GitHub OIDC)
+    outputs:
+      image: ${{ steps.ref.outputs.image }}
+      digest: ${{ steps.build.outputs.digest }}
+    env:
+      SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          tools: syft grype trivy cosign conftest
+      - name: Image name (GHCR requires lowercase)
+        id: ref
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}/payments-ledger" >> "${GITHUB_OUTPUT}"
+      - name: Record build start
+        id: start
+        run: echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "${GITHUB_OUTPUT}"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push (by digest)
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: app
+          push: true
+          tags: ${{ steps.ref.outputs.image }}:${{ github.event.workflow_run.head_sha }}
+          build-args: |
+            VERSION=${{ github.event.workflow_run.head_sha }}
+            REVISION=${{ github.event.workflow_run.head_sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.event.workflow_run.head_sha }}
+          # We sign our own SBOM + SLSA v1 provenance with cosign instead of BuildKit's unsigned ones.
+          provenance: false
+          sbom: false
+      - name: SBOMs + vulnerability gate (nothing is signed unless this passes)
+        env:
+          IMAGE: ${{ steps.ref.outputs.image }}@${{ steps.build.outputs.digest }}
+        run: scripts/scan-image.sh "${IMAGE}"
+      - name: Sign + attest (SPDX, CycloneDX, SLSA v1 provenance) with keyless cosign
+        env:
+          IMAGE: ${{ steps.ref.outputs.image }}@${{ steps.build.outputs.digest }}
+          STARTED_ON: ${{ steps.start.outputs.at }}
+        run: |
+          python3 scripts/slsa_provenance.py --dockerfile app/Dockerfile \
+            --started-on "${STARTED_ON}" --source-sha "${SOURCE_SHA}" -o out/provenance.json
+          cosign sign --yes "${IMAGE}"
+          cosign attest --yes --type spdxjson --predicate out/sbom.spdx.json "${IMAGE}"
+          cosign attest --yes --type cyclonedx --predicate out/sbom.cdx.json "${IMAGE}"
+          cosign attest --yes --type slsaprovenance1 --predicate out/provenance.json "${IMAGE}"
+      - name: Verify what we just published (identity + attestations + provenance policy)
+        env:
+          IMAGE: ${{ steps.ref.outputs.image }}@${{ steps.build.outputs.digest }}
+        run: scripts/verify-image.sh "${IMAGE}" "${GITHUB_REPOSITORY}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-evidence
+          path: |
+            out/sbom.*.json
+            out/provenance.json
+            out/verify/
+
+  # Optional AWS deploy: enabled by setting the repository variable AWS_DEPLOY_ROLE_ARN
+  # (output of infra/terraform/bootstrap). No AWS keys exist anywhere: the job trades its
+  # GitHub OIDC token for 1h credentials of a role that trusts only this repo's main branch.
+  deploy:
+    needs: build-sign
+    if: vars.AWS_DEPLOY_ROLE_ARN != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
+      id-token: write # AssumeRoleWithWebIdentity
+    env:
+      IMAGE: ${{ needs.build-sign.outputs.image }}@${{ needs.build-sign.outputs.digest }}
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          tools: cosign conftest
+          venv: "false"
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Deploy gate - re-verify signature identity, attestations and provenance
+        run: scripts/verify-image.sh "${IMAGE}" "${GITHUB_REPOSITORY}"
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'eu-west-1' }}
+          role-session-name: release-${{ github.run_id }}
+      - uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Promote verified digest to ECR and roll ECS
+        env:
+          ECR_REPOSITORY_URL: ${{ vars.ECR_REPOSITORY_URL }}
+          ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
+          ECS_SERVICE: ${{ vars.ECS_SERVICE }}
+        run: scripts/deploy-ecs.sh "${IMAGE}"

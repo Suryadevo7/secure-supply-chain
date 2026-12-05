@@ -74,3 +74,14 @@ def test_cli_writes_json(tmp_path, monkeypatch):
     assert json.loads(out.read_text())["buildDefinition"]["externalParameters"]["dockerfile"].endswith(
         "Dockerfile"
     )
+
+
+def test_source_sha_override_for_workflow_run():
+    p = sp.build_predicate(ENV, "t", "app/Dockerfile", [], source_sha="b" * 40)
+    assert p["buildDefinition"]["resolvedDependencies"][0]["digest"] == {"gitCommit": "b" * 40}
+
+
+@pytest.mark.parametrize("bad", ["abc123", "Z" * 40, "a" * 41])
+def test_source_sha_must_be_full(bad):
+    with pytest.raises(ValueError, match="full SHA-1"):
+        sp.build_predicate(ENV, "t", "app/Dockerfile", [], source_sha=bad)

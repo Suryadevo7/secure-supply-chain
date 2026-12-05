@@ -1,0 +1,67 @@
+name: setup
+description: Python 3.13, the pinned checksum-verified toolchain (.bin) and Python envs, cached.
+inputs:
+  tools:
+    description: Space-separated tools for scripts/install-tools.sh ("all" for every tool, "" for none)
+    default: all
+  venv:
+    description: Create .venv (dev tools + app deps)
+    default: "true"
+  scan-venv:
+    description: Create .venv-scan (semgrep, checkov)
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      id: py
+      with:
+        python-version: "3.13"
+
+    - name: Cache toolchain
+      if: inputs.tools != ''
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .bin
+        key: bin-${{ runner.os }}-${{ runner.arch }}-${{ inputs.tools }}-${{ hashFiles('scripts/install-tools.sh') }}
+
+    - name: Install toolchain
+      if: inputs.tools != ''
+      shell: bash
+      env:
+        TOOLS: ${{ inputs.tools }}
+      # Appends a constant workspace path (no untrusted input) to GITHUB_PATH.
+      run: | # zizmor: ignore[github-env]
+        if [ "${TOOLS}" = all ]; then scripts/install-tools.sh; else read -ra t <<<"${TOOLS}"; scripts/install-tools.sh "${t[@]}"; fi
+        echo "${GITHUB_WORKSPACE}/.bin" >> "${GITHUB_PATH}"
+
+    - name: Cache .venv
+      if: inputs.venv == 'true'
+      id: venv-cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .venv
+        key: venv-${{ runner.os }}-${{ steps.py.outputs.python-version }}-${{ hashFiles('requirements-dev.txt', 'app/requirements.txt') }}
+
+    - name: Cache .venv-scan
+      if: inputs.scan-venv == 'true'
+      id: scan-cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .venv-scan
+        key: venv-scan-${{ runner.os }}-${{ steps.py.outputs.python-version }}-${{ hashFiles('requirements-scanners.txt') }}
+
+    - name: Python envs
+      shell: bash
+      env:
+        VENV: ${{ inputs.venv }}
+        SCAN: ${{ inputs.scan-venv }}
+        VENV_HIT: ${{ steps.venv-cache.outputs.cache-hit }}
+        SCAN_HIT: ${{ steps.scan-cache.outputs.cache-hit }}
+      run: | # zizmor: ignore[github-env] constant workspace path
+        # A restored cache is older than the fresh checkout; mark it current so make keeps it.
+        [ "${VENV_HIT}" = true ] && touch .venv/.ok
+        [ "${SCAN_HIT}" = true ] && touch .venv-scan/.ok
+        [ "${VENV}" = true ] && make --no-print-directory "${GITHUB_WORKSPACE}/.venv/.ok"
+        [ "${SCAN}" = true ] && make --no-print-directory "${GITHUB_WORKSPACE}/.venv-scan/.ok"
+        echo "${GITHUB_WORKSPACE}/.venv/bin" >> "${GITHUB_PATH}"

@@ -32,12 +32,22 @@ REQUIRED_ENV = (
 )
 
 
-def build_predicate(env: Mapping[str, str], started_on: str, dockerfile: str, base_images: list[str]) -> dict:
+def build_predicate(
+    env: Mapping[str, str],
+    started_on: str,
+    dockerfile: str,
+    base_images: list[str],
+    source_sha: str | None = None,
+) -> dict:
     missing = [k for k in REQUIRED_ENV if not env.get(k)]
     if missing:
         raise ValueError(f"missing GitHub context: {', '.join(missing)}")
 
     server, repo = env["GITHUB_SERVER_URL"], env["GITHUB_REPOSITORY"]
+    # workflow_run builds the commit CI tested, which may lag GITHUB_SHA.
+    commit = source_sha or env["GITHUB_SHA"]
+    if len(commit) != 40 or any(c not in "0123456789abcdef" for c in commit):
+        raise ValueError(f"source commit is not a full SHA-1: {commit!r}")
     # GITHUB_WORKFLOW_REF = "<owner>/<repo>/.github/workflows/<file>@<ref>"
     workflow_path_ref = env["GITHUB_WORKFLOW_REF"].removeprefix(f"{repo}/")
     workflow_path, _, workflow_ref = workflow_path_ref.partition("@")
@@ -64,7 +74,7 @@ def build_predicate(env: Mapping[str, str], started_on: str, dockerfile: str, ba
             "resolvedDependencies": [
                 {
                     "uri": f"git+{server}/{repo}@{env['GITHUB_REF']}",
-                    "digest": {"gitCommit": env["GITHUB_SHA"]},
+                    "digest": {"gitCommit": commit},
                 },
                 *(
                     {"uri": f"oci://{ref.split('@')[0]}", "digest": {"sha256": ref.split("@sha256:")[1]}}
@@ -98,11 +108,16 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--dockerfile", default="app/Dockerfile")
     ap.add_argument("--started-on", default=dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"))
+    ap.add_argument("--source-sha", help="commit that was built (defaults to GITHUB_SHA)")
     ap.add_argument("-o", "--output", default="-")
     args = ap.parse_args(argv)
     try:
         predicate = build_predicate(
-            os.environ, args.started_on, args.dockerfile, base_images_from_dockerfile(args.dockerfile)
+            os.environ,
+            args.started_on,
+            args.dockerfile,
+            base_images_from_dockerfile(args.dockerfile),
+            args.source_sha,
         )
     except ValueError as exc:
         print(f"slsa_provenance: {exc}", file=sys.stderr)

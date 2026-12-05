@@ -80,11 +80,14 @@ down: ## Stop compose stack, kind cluster and local registry
 	-docker container rm --force kind-registry >/dev/null 2>&1
 
 ## ---------------------------------------------------------------- demos
-.PHONY: demo demo-attack kind-up
+.PHONY: demo demo-attack kind-up dast
 demo: up ## End-to-end: stack up, API smoke, live integration tests, IaC policy gate
 	scripts/smoke.sh
 	$(MAKE) --no-print-directory test-integration
 	$(MAKE) --no-print-directory policy-check
+
+dast: ## OWASP ZAP baseline against the running stack (start with: LEDGER_ENABLE_DOCS=true make up)
+	scripts/dast.sh
 
 kind-up: ## kind + local registry + Kyverno with this repo's admission policies
 	scripts/kind-up.sh
@@ -131,8 +134,8 @@ test-integration: ## Integration tests against the running stack (make up first)
 	set -a; . ./.env; set +a; LEDGER_BASE_URL=$(BASE_URL) pytest -m integration
 
 ## ---------------------------------------------------------------- lint
-.PHONY: lint lint-py lint-sh lint-tf
-lint: lint-py lint-sh lint-tf ## Run all linters
+.PHONY: lint lint-py lint-sh lint-tf lint-ci
+lint: lint-py lint-sh lint-tf lint-ci ## Run all linters
 
 lint-py:
 	ruff check $(PY_SRC)
@@ -140,6 +143,11 @@ lint-py:
 
 lint-sh:
 	shellcheck scripts/*.sh tests/*/*.sh
+
+lint-ci: ## Pinning check (actions SHAs, image digests), actionlint, zizmor
+	python3 scripts/check_pinning.py
+	actionlint
+	zizmor --offline --min-severity medium -q .github
 
 lint-tf: tf-init ## terraform fmt + validate
 	$(TF) fmt -check -recursive infra tests/terraform
