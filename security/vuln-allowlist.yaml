@@ -1,0 +1,30 @@
+# Vulnerability allowlist — the ONLY place scanner exceptions are granted.
+#
+# Gate policy (scripts/scan-image.sh):
+#   * Trivy (image) and Grype (SBOM) fail on HIGH/CRITICAL that have a fix.
+#   * Unfixed findings are reported to code scanning but do not block: there is
+#     no action to take until upstream ships a fix (Dependabot then bumps the
+#     base-image digest and the finding becomes blocking).
+#   * Anything listed here is suppressed in BOTH scanners until `expires`.
+#     Expired entries make the scan fail, forcing a re-review.
+#
+# Required fields: id, package, reason, owner, expires (YYYY-MM-DD, <= 90 days out).
+entries:
+  - id: CVE-2026-107494
+    package: libssl3t64
+    reason: >-
+      OpenSSL QUIC DoS (unbounded RETIRE_CONNECTION_ID queueing). Not reachable:
+      the app never uses QUIC; inbound TLS terminates at the ALB and outbound
+      TLS to PostgreSQL uses psycopg-binary's bundled libpq/OpenSSL. Fixed in
+      Debian 3.5.10-1~deb13u1; remove once the distroless base is rebuilt.
+    owner: platform-security
+    expires: 2027-01-31
+
+  - id: CVE-2026-124709
+    package: libssl3t64
+    reason: >-
+      OpenSSL QUIC server stream-state memory leak. Not reachable: no QUIC
+      server or client in this service (see CVE-2026-107494). Fixed in Debian
+      3.5.10-1~deb13u1; remove once the distroless base is rebuilt.
+    owner: platform-security
+    expires: 2027-01-31

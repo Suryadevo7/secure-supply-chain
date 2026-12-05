@@ -10,7 +10,7 @@ SCAN   := $(ROOT)/.venv-scan
 OUT    := $(ROOT)/out
 export PATH := $(BIN):$(VENV)/bin:$(PATH)
 
-PY_SRC := app scripts
+PY_SRC := app scripts tests
 TF      := terraform
 TF_DIRS := infra/terraform/bootstrap infra/terraform/aws
 # Use a verified local provider mirror only when registry.terraform.io is unreachable.
@@ -135,8 +135,11 @@ scan-iac: venv ## Checkov + tfsec over infra/terraform (SARIF in out/)
 	scripts/tfsec.sh
 
 ## ---------------------------------------------------------------- scan
-.PHONY: scan scan-secrets scan-sast scan-deps
-scan: scan-secrets scan-sast scan-deps scan-iac policy-check ## Run all security scanners (SARIF in out/)
+.PHONY: scan scan-secrets scan-sast scan-deps scan-image
+scan: scan-secrets scan-sast scan-deps scan-iac policy-check scan-image ## Run all security scanners (SARIF in out/)
+
+scan-image: build ## Syft SBOMs (SPDX + CycloneDX), Trivy + Grype gate with allowlist
+	scripts/scan-image.sh $(IMAGE)
 
 scan-secrets: ## gitleaks over full git history + working tree
 	@mkdir -p $(OUT)
