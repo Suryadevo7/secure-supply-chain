@@ -8,7 +8,7 @@ encrypted_types := {"aws_db_instance", "aws_rds_cluster"}
 deny contains msg if {
 	some t in encrypted_types
 	some r in lib.resources_of(t)
-	not r.change.after.replicate_source_db # read replicas inherit the source's encryption
+	not is_replica(r.change.after) # read replicas inherit the source's encryption
 	r.change.after.storage_encrypted != true
 	msg := sprintf("RDS-001 %s: storage_encrypted must be true", [r.address])
 }
@@ -17,7 +17,7 @@ deny contains msg if {
 deny contains msg if {
 	some t in encrypted_types
 	some r in lib.resources_of(t)
-	not r.change.after.replicate_source_db
+	not is_replica(r.change.after)
 	not has_key(r.change.after, "storage_encrypted")
 	msg := sprintf("RDS-001 %s: storage_encrypted must be true", [r.address])
 }
@@ -29,3 +29,11 @@ deny contains msg if {
 }
 
 has_key(obj, k) if _ = obj[k]
+
+# Terraform renders an unset replicate_source_db as null. `not null` is false in
+# Rego, so test for a real, non-empty value instead of truthiness.
+is_replica(after) if {
+	src := after.replicate_source_db
+	is_string(src)
+	src != ""
+}

@@ -34,3 +34,12 @@ test_deleted_resource_ignored if {
 	}]}
 	count(rds.deny) == 0 with input as inp
 }
+
+# Regression: terraform plan JSON renders unset attributes as null.
+test_null_replica_field_still_evaluated if {
+	count(rds.deny) == 1 with input as db("aws_db_instance", {"storage_encrypted": false, "replicate_source_db": null})
+}
+
+test_empty_replica_field_still_evaluated if {
+	count(rds.deny) == 1 with input as db("aws_db_instance", {"storage_encrypted": false, "replicate_source_db": ""})
+}

@@ -1,0 +1,12 @@
+#!/bin/sh
+# runc wrapper for hosts that forbid negative oom_score_adj (see README.md).
+# Rewrites "oomScoreAdj":-N to 0 in the OCI bundle, then execs the real runc.
+b=""; prev=""
+for a in "$@"; do
+  if [ "$prev" = "--bundle" ] || [ "$prev" = "-b" ]; then b="$a"; fi
+  prev="$a"
+done
+if [ -n "$b" ] && [ -f "$b/config.json" ]; then
+  sed -i -E 's/"oomScoreAdj":-[0-9]+/"oomScoreAdj":0/' "$b/config.json"
+fi
+exec /usr/local/sbin/runc "$@"

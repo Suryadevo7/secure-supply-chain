@@ -1,0 +1,23 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: pod-security-baseline
+policies: [../../pod-security-baseline.yaml]
+resources: [resources.yaml]
+variables: values.yaml
+results:
+  - policy: pod-security-baseline
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [ledger/compliant]
+    result: pass
+  - policy: pod-security-baseline
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [ledger/privileged, ledger/host-path, ledger/host-network, ledger/sys-admin]
+    result: fail
+  - policy: pod-security-baseline
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [unmanaged/privileged-elsewhere]
+    result: skip

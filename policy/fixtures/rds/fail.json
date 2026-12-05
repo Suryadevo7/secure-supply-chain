@@ -13,7 +13,8 @@
         "after": {
           "engine": "postgres",
           "storage_encrypted": false,
-          "publicly_accessible": false
+          "publicly_accessible": false,
+          "replicate_source_db": null
         }
       }
     },
@@ -27,7 +28,8 @@
           "create"
         ],
         "after": {
-          "engine": "aurora-postgresql"
+          "engine": "aurora-postgresql",
+          "replicate_source_db": null
         }
       }
     },
@@ -43,7 +45,8 @@
         "after": {
           "engine": "postgres",
           "storage_encrypted": true,
-          "publicly_accessible": true
+          "publicly_accessible": true,
+          "replicate_source_db": null
         }
       }
     }

@@ -74,13 +74,46 @@ up: env build ## Start app + PostgreSQL with docker compose
 	IMAGE=$(IMAGE) docker compose up -d --wait
 	@echo "payments-ledger listening on $(BASE_URL)"
 
-down: ## Stop the local stack and kind cluster (keeps nothing running)
+down: ## Stop compose stack, kind cluster and local registry
 	docker compose down -v --remove-orphans
 	-kind delete cluster --name ssc 2>/dev/null
+	-docker container rm --force kind-registry >/dev/null 2>&1
+
+## ---------------------------------------------------------------- demos
+.PHONY: demo demo-attack kind-up
+demo: up ## End-to-end: stack up, API smoke, live integration tests, IaC policy gate
+	scripts/smoke.sh
+	$(MAKE) --no-print-directory test-integration
+	$(MAKE) --no-print-directory policy-check
+
+kind-up: ## kind + local registry + Kyverno with this repo's admission policies
+	scripts/kind-up.sh
+
+demo-attack: build kind-up ## Unsigned/attacker-signed/privileged deploys + insecure Terraform: all must be blocked
+	IMAGE=$(IMAGE) scripts/demo-attack.sh
+
+## ---------------------------------------------------------------- aws (optional, costs money)
+.PHONY: aws-bootstrap aws-apply destroy
+AWS_VARS ?= terraform.tfvars
+aws-bootstrap: tf-init ## Create GitHub OIDC provider + deploy role (needs admin AWS creds)
+	$(TF) -chdir=infra/terraform/bootstrap apply -var-file=$(AWS_VARS)
+
+aws-apply: tf-init policy-check ## Deploy the AWS stack (see docs/aws-cost.md); gated by policy-check
+	$(TF) -chdir=infra/terraform/aws apply -var-file=$(AWS_VARS)
+
+destroy: ## Destroy AWS stacks (if any state exists) and all local resources
+	@for d in infra/terraform/aws infra/terraform/bootstrap; do \
+	  if [ "$$($(TF) -chdir=$$d state list 2>/dev/null | wc -l)" -gt 0 ]; then \
+	    echo "destroying $$d"; $(TF) -chdir=$$d destroy -var-file=$(AWS_VARS) $${AUTO_APPROVE:+-auto-approve}; \
+	  else echo "no AWS resources in $$d state"; fi; done
+	$(MAKE) --no-print-directory down
 
 ## ---------------------------------------------------------------- test
-.PHONY: test test-unit test-integration test-gitleaks test-semgrep test-policy
-test: test-unit test-gitleaks test-semgrep test-policy ## Run all offline tests
+.PHONY: test test-unit test-integration test-gitleaks test-semgrep test-policy test-kyverno
+test: test-unit test-gitleaks test-semgrep test-policy test-kyverno ## Run all offline tests
+
+test-kyverno: ## Offline Kyverno policy tests (Pod Security baseline)
+	kyverno test k8s/kyverno/tests
 
 test-policy: ## Conftest: pass/fail fixtures per policy + Rego unit tests
 	tests/policy/run.sh

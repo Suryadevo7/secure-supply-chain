@@ -1,0 +1,62 @@
+# Pod Security Standards "baseline" controls as a Kyverno CEL ValidatingPolicy,
+# for namespaces labelled ssc.dev/enforce=true. The namespace ALSO carries the
+# built-in Pod Security Admission label (enforce: baseline) as a second,
+# independent layer, so a Kyverno outage does not silently drop the baseline.
+apiVersion: policies.kyverno.io/v1beta1
+kind: ValidatingPolicy
+metadata:
+  name: pod-security-baseline
+  annotations:
+    policies.kyverno.io/title: Pod Security Standards (baseline)
+    policies.kyverno.io/severity: high
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        ssc.dev/enforce: "true"
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  variables:
+    - name: containers
+      expression: >-
+        object.spec.containers +
+        object.spec.?initContainers.orValue([]) +
+        object.spec.?ephemeralContainers.orValue([])
+    - name: allowedCapabilities
+      expression: >-
+        ['AUDIT_WRITE', 'CHOWN', 'DAC_OVERRIDE', 'FOWNER', 'FSETID', 'KILL', 'MKNOD',
+         'NET_BIND_SERVICE', 'SETFCAP', 'SETGID', 'SETPCAP', 'SETUID', 'SYS_CHROOT']
+  validations:
+    - message: "PSS baseline: host namespaces (hostNetwork, hostPID, hostIPC) are forbidden"
+      expression: >-
+        !object.spec.?hostNetwork.orValue(false) &&
+        !object.spec.?hostPID.orValue(false) &&
+        !object.spec.?hostIPC.orValue(false)
+    - message: "PSS baseline: privileged containers are forbidden"
+      expression: >-
+        variables.containers.all(c, !c.?securityContext.?privileged.orValue(false))
+    - message: "PSS baseline: hostPath volumes are forbidden"
+      expression: >-
+        object.spec.?volumes.orValue([]).all(v, !has(v.hostPath))
+    - message: "PSS baseline: adding capabilities beyond the baseline set is forbidden"
+      expression: >-
+        variables.containers.all(c,
+          c.?securityContext.?capabilities.?add.orValue([]).all(cap, cap in variables.allowedCapabilities))
+    - message: "PSS baseline: hostPort is forbidden"
+      expression: >-
+        variables.containers.all(c, c.?ports.orValue([]).all(p, p.?hostPort.orValue(0) == 0))
+    - message: "PSS baseline: procMount must be Default"
+      expression: >-
+        variables.containers.all(c, c.?securityContext.?procMount.orValue('Default') == 'Default')
+    - message: "PSS baseline: seccomp profile must not be Unconfined"
+      expression: >-
+        object.spec.?securityContext.?seccompProfile.?type.orValue('') != 'Unconfined' &&
+        variables.containers.all(c, c.?securityContext.?seccompProfile.?type.orValue('') != 'Unconfined')
