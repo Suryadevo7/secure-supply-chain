@@ -22,7 +22,7 @@ Constraints: Terraform only for infra; everything runs free locally
 ## Phase 1 — Application
 - FastAPI `payments-ledger` (accounts, double-entry transfers, idempotency keys,
   balances) on PostgreSQL via SQLAlchemy.
-- Multi-stage Dockerfile → `gcr.io/distroless/python3-debian12:nonroot`, UID 65532,
+- Multi-stage Dockerfile → `gcr.io/distroless/python3-debian13:nonroot`, UID 65532,
   read-only root FS friendly, no shell.
 - `docker-compose.yml` (app + Postgres, healthchecks, read-only, cap_drop ALL).
 - Unit tests with pytest (SQLite in-memory for speed) + an integration smoke test
