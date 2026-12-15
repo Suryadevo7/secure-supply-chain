@@ -30,8 +30,8 @@ proves it works. Threat IDs refer to [threat-model.md](threat-model.md).
 | Control | Where | Risk mitigated | Evidence it works |
 |---|---|---|---|
 | Multi-stage build → distroless, UID 65532, no shell | `app/Dockerfile` | E-1 post-exploitation tooling, root in container | `docker inspect` user; image has no `/bin/sh` |
-| Syft SBOM (SPDX 2.3 + CycloneDX 1.6) | `scan-image.sh` | Unknown contents, slow CVE response | 56 packages catalogued |
-| Trivy (image) + Grype (SBOM): fail on fixable HIGH/CRITICAL | CI `image`, release (before signing) | Shipping known-exploitable packages | Gate fails when the allowlist is removed (verified) |
+| Syft SBOM (SPDX 2.3 + CycloneDX 1.7) | `scan-image.sh` | Unknown contents, slow CVE response | 56 packages catalogued |
+| Trivy (image) + Grype (SBOM): fail on fixable HIGH/CRITICAL | CI `image`, release (before signing) | Shipping known-exploitable packages | Failed a clean-clone run on a newly fixable glibc CVE; fixed by a base-digest bump |
 | Expiring, owned allowlist | `security/vuln-allowlist.yaml` | Permanent "temporary" exceptions | Validator unit tests; expired entry fails the build |
 | Cosign keyless signature | `release.yml` | S-1 image spoofing | `verify-image.sh` in release and deploy |
 | Signed SPDX, CycloneDX, SLSA v1 attestations | `release.yml` | R-1 unknown origin, S-2 forged provenance | `verify-attestation` + `policy/attestations/slsa.rego` |

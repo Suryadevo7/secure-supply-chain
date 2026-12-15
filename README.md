@@ -119,7 +119,7 @@ The script ends with `Result: 4 attacks blocked, 0 escaped`, and exits non-zero 
 | SAST / deps | Semgrep (OWASP Top 10 + 4 custom rules with tests), Bandit, CodeQL, pip-audit, Dependabot (pip, docker, compose, actions, terraform) with a 7-day cooldown |
 | IaC | Terraform for ECR, ECS Fargate, ALB, WAF, private-subnet RDS, KMS, Secrets Manager. Checkov + tfsec. **Conftest**: no public S3, RDS encrypted, no `0.0.0.0/0` on 22. Each policy has pass and fail fixtures |
 | Cloud auth | `infra/terraform/bootstrap`: GitHub OIDC provider + role restricted to `repo:<owner>/secure-supply-chain:ref:refs/heads/main`. **Zero access keys** |
-| SBOM / CVEs | Syft (SPDX 2.3 + CycloneDX 1.6), Trivy on the image, Grype on the SBOM. Fail on fixable HIGH/CRITICAL. [Expiring, owned allowlist](security/vuln-allowlist.yaml) |
+| SBOM / CVEs | Syft (SPDX 2.3 + CycloneDX 1.7), Trivy on the image, Grype on the SBOM. Fail on fixable HIGH/CRITICAL. [Expiring, owned allowlist](security/vuln-allowlist.yaml) |
 | Signing | Cosign keyless signature + SPDX, CycloneDX and SLSA v1 provenance attestations. Verified in the release job and in the deploy job |
 | Admission | kind + Kyverno 1.20 `ImageValidatingPolicy` (signer identity + provenance) and Pod Security baseline (PSA + Kyverno) |
 | DAST | OWASP ZAP baseline rules over the OpenAPI spec, authenticated, SARIF |

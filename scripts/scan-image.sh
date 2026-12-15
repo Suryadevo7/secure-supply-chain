@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SBOM + vulnerability gate for a container image.
-#   1. Syft  -> SPDX 2.3 JSON + CycloneDX 1.6 JSON SBOMs
+#   1. Syft  -> SPDX 2.3 JSON + CycloneDX 1.7 JSON SBOMs
 #   2. Trivy -> scans the image
 #   3. Grype -> scans the CycloneDX SBOM (proves the SBOM is complete enough to act on)
 # Both fail on HIGH/CRITICAL with an available fix, minus the reviewed allowlist.

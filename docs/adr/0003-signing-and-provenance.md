@@ -22,7 +22,7 @@ BuildKit can also emit provenance and SBOMs, but they are unsigned.
 
 - **Builds.** `release.yml` builds and pushes by digest with BuildKit's own
   attestations turned off (`provenance: false`, `sbom: false`).
-- **SBOMs.** Syft produces an SPDX 2.3 SBOM and a CycloneDX 1.6 SBOM.
+- **SBOMs.** Syft produces an SPDX 2.3 SBOM and a CycloneDX 1.7 SBOM.
 - **Provenance.** `scripts/slsa_provenance.py` writes a SLSA v1 provenance
   predicate. It records:
   - `buildType`, the workflow path and ref, and the source commit (`--source-sha`);
