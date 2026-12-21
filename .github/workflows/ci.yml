@@ -72,7 +72,7 @@ jobs:
           venv: "false"
       - name: gitleaks (history + tree)
         run: make scan-secrets
-      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         if: always() && hashFiles('out/gitleaks.sarif') != ''
         with:
           sarif_file: out/gitleaks.sarif
@@ -99,12 +99,12 @@ jobs:
         run: make scan-sast
       - name: pip-audit (hash-pinned runtime deps)
         run: make scan-deps
-      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         if: always() && hashFiles('out/semgrep.sarif') != ''
         with:
           sarif_file: out/semgrep.sarif
           category: semgrep
-      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         if: always() && hashFiles('out/bandit.sarif') != ''
         with:
           sarif_file: out/bandit.sarif
@@ -131,12 +131,12 @@ jobs:
         run: make scan-iac
       - name: Conftest policy gate on the Terraform plan (S3 public, RDS encryption, SSH 0.0.0.0/0)
         run: make policy-check
-      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         if: always() && hashFiles('out/checkov.sarif') != ''
         with:
           sarif_file: out/checkov.sarif
           category: checkov
-      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         if: always() && hashFiles('out/tfsec.sarif') != ''
         with:
           sarif_file: out/tfsec.sarif
@@ -168,12 +168,12 @@ jobs:
           name: sbom
           path: out/sbom.*.json
           if-no-files-found: ignore
-      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         if: always() && hashFiles('out/trivy.sarif') != ''
         with:
           sarif_file: out/trivy.sarif
           category: trivy
-      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         if: always() && hashFiles('out/grype.sarif') != ''
         with:
           sarif_file: out/grype.sarif
@@ -204,7 +204,7 @@ jobs:
       - name: Logs on failure
         if: failure()
         run: docker compose logs --no-color
-      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         if: always() && hashFiles('out/zap/zap.sarif') != ''
         with:
           sarif_file: out/zap/zap.sarif
