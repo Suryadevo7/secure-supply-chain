@@ -1,3 +1,3 @@
 # Heavier scanners, kept separate so the app/test toolchain stays light.
-semgrep==1.188.0
-checkov==3.4.14
+semgrep==1.189.0
+checkov==3.4.15
